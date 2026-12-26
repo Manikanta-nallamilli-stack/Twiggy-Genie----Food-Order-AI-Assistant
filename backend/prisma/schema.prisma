@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Diet {
+  VEGETARIAN
+  NON_VEGETARIAN
+  JAIN
+  EGGETARIAN
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  passwordHash String
+  name         String
+  profile      UserProfile?
+  cart         CartItem[]
+  orders       Order[]
+  confirmations Confirmation[]
+  createdAt    DateTime     @default(now())
+}
+
+model UserProfile {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address       String?
+  diet          Diet     @default(NON_VEGETARIAN)
+  allergens     String[] @default([])
+  city          String?
+  defaultBudget Int? // rupees
+  updatedAt     DateTime @updatedAt
+}
+
+model Restaurant {
+  id          String  @id
+  name        String
+  city        String
+  cuisine     String
+  description String // untrusted text: never returned by the API
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String
+  isOpen      Boolean
+  priceBand   Int
+  dishes      Dish[]
+
+  @@index([city, cuisine])
+}
+
+model Dish {
+  id           String     @id
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  name         String
+  vegType      String
+  jainFriendly Boolean
+  spiceLevel   Int
+  allergens    String[]
+  price        Int
+  prepMinutes  Int
+  rating       Float
+  cartItems    CartItem[]
+
+  @@index([restaurantId])
+}
+
+model CartItem {
+  userId   String
+  dishId   String
+  quantity Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dish     Dish   @relation(fields: [dishId], references: [id])
+
+  @@id([userId, dishId])
+}
+
+model Confirmation {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cartHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model Order {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId String
+  items        Json // price snapshot at order time
+  total        Int
+  createdAt    DateTime  @default(now())
+  cancelledAt  DateTime?
+
+  @@index([userId, createdAt])
+}
